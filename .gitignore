@@ -1,0 +1,15 @@
+.venv/
+.venv-*/
+__pycache__/
+*.pyc
+.ruff_cache/
+.mypy_cache/
+.pytest_cache/
+.uv-cache/
+dist/
+infra/compose/.env
+loadtest/results/*
+!loadtest/results/.gitkeep
+
+# Local instructions for internal agents — never shipped
+IMPLEMENTATION_PLAN.md
