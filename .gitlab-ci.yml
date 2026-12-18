@@ -28,6 +28,7 @@ lint:
   stage: lint
   script:
     - make lint
+    - $PY tools/build_dashboard.py --check
     - $PY tools/build_distribution.py --check
 
 unit:

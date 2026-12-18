@@ -1,0 +1,7 @@
+apiVersion: 1
+providers:
+  - name: eai
+    folder: Phase Agent
+    type: file
+    options:
+      path: /var/lib/grafana/dashboards
