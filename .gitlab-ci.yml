@@ -1,0 +1,53 @@
+# lint → unit → build → evals-smoke. Gateway, canary and skills double-approve are Hometask 7 (not here).
+stages: [lint, unit, build, evals]
+
+variables:
+  HERMES_REF: v2026.9.24
+  HERMES_SHA: a0e9591e6389a553c9f9d8c483babbefe271c882
+  UV_CACHE_DIR: .uv-cache
+  PY: .venv/bin/python
+
+default:
+  image: ghcr.io/astral-sh/uv:python3.14-bookworm
+  cache:
+    key: uv-$HERMES_SHA
+    paths: [.uv-cache]
+  before_script:
+    - apt-get update -qq && apt-get install -yqq git >/dev/null
+    - git clone -q --depth 1 --branch "$HERMES_REF" https://github.com/NousResearch/hermes-agent ../hermes-agent
+    - test "$(git -C ../hermes-agent rev-parse HEAD)" = "$HERMES_SHA"
+    - uv venv --python 3.14 .venv
+    # Hermes' own lock, minus the browser extra whose pins conflict; then Hermes itself without deps.
+    - (cd ../hermes-agent && uv export --frozen --no-dev --no-hashes --no-emit-project -o /tmp/req.txt)
+    - grep -v '^browser-harness' /tmp/req.txt > /tmp/req-core.txt
+    - uv pip install --python $PY -r /tmp/req-core.txt
+    - uv pip install --python $PY --no-deps -e ../hermes-agent
+    - uv pip install --python $PY -e 'backend/gate_plugin[test]' ruff mypy
+
+lint:
+  stage: lint
+  script:
+    - make lint
+    - $PY tools/build_distribution.py --check
+
+unit:
+  stage: unit
+  script:
+    - make unit
+
+build:
+  stage: build
+  script:
+    - uv build backend/gate_plugin --out-dir dist
+    - $PY tools/check_distribution.py
+  artifacts:
+    paths: [dist/]
+
+evals-smoke:
+  stage: evals
+  script:
+    - cd backend/gate_plugin && ../../$PY -m pytest -q -m hermes
+    - cd ../.. && $PY -m evals.run --report evals/REPORT.md
+  artifacts:
+    when: always
+    paths: [evals/REPORT.md]
