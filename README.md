@@ -2,8 +2,69 @@
 
 Выпускной проект курса **ai-architector**.
 
-Агент `eai-phase-agent` на ядре Hermes Agent ведёт инженера по фазному протоколу работы над проектом:
-каждая фаза закрывается блокирующим quality gate — без явного подтверждения инженера фаза не закрыта.
+Агент `eai-phase-agent` на ядре Hermes Agent ведёт инженера по 14-фазному протоколу работы над проектом:
+12 фаз закрываются блокирующим quality gate (🚦 GATE A–L — без явного подтверждения инженера фаза не закрыта),
+фазы 0 и 3 — контрольной точкой (✅ CHECKPOINT). В проекте: Profile Distribution (14 фаз-заглушек), плагин
+`gate_plugin` (механика GATE, проверка допусков, guardrails, телеметрия) и Eval Harness.
 
-Каркас проекта: настройки ruff и mypy, Makefile (`make venv`, `make lint`, `make test`). Плагин
-`gate_plugin`, профиль агента и тесты — в следующих коммитах.
+- Расхождения реализации с ADR/C4, включая причину заглушек, — [docs/architecture-divergences.md](docs/architecture-divergences.md).
+- Архитектура, ADR и C4 — репозиторий `ai-architecture`.
+
+## Состав
+
+| Путь | Что это |
+|---|---|
+| `distribution/` | Hermes Profile Distribution: `distribution.yaml`, `SOUL.md`, `config.yaml`, `skills/phase-00…13` — 14 фаз-заглушек |
+| `backend/gate_plugin/` | Плагин: `phase_gate` (блокирующий GATE), Tolerance Judge, State Writer, Command Policy, Context Guard, API Check, Token Budget, Telemetry Exporter + тесты |
+| `tools/` | `build_distribution.py` (генерация фаз и SOUL.md), `check_distribution.py` |
+| `evals/` | Eval Harness: 2 сценария (чистый проект, «ловушка»), реальный Hermes со скриптованными LLM-«нарушителем» и инженером |
+
+## Фазы — заглушки
+
+Содержимое фаз намеренно обобщено: без специфики предметной области, стеков и библиотек. Каждая фаза —
+цикл «выполни работу фазы N → запусти тесты и валидацию → пройди проверку фазы», а инженер видит от агента
+сообщения вида:
+
+> Реализована фаза 0, пора переходить к следующей.
+
+> Реализована фаза 1. Запускаю тесты и валидацию, затем quality gate фазы 1 — покажу результат и попрошу
+> подтверждение.
+
+Протокол, под который агент построен, — внутренняя разработка команды-заказчика, публиковать его фазы в
+выпускном проекте нельзя, поэтому в `distribution/` стоят заглушки. Суть проекта при этом не теряется:
+блокирующий GATE, журнал статусов вне репозитория, guardrails, Tolerance Judge и телеметрия не зависят от
+того, что написано в фазах. Реальная команда подставляет свой протокол в `tools/build_distribution.py`:
+
+```bash
+make distribution            # перегенерировать distribution/skills/ и distribution/SOUL.md
+make distribution-check      # проверка в CI: закоммиченное совпадает с генерацией
+```
+
+Файлы генерируются и коммитятся, чтобы профиль ставился из одного этого репозитория.
+
+## Запуск
+
+Требования: Python 3.14 и `uv`; Hermes Agent `v2026.9.24` в `../hermes-agent`
+(`git clone --branch v2026.9.24 https://github.com/NousResearch/hermes-agent ../hermes-agent`).
+
+```bash
+make venv                         # .venv: Hermes + gate_plugin (entry point hermes_agent.plugins)
+make profile                      # hermes profile install ./distribution
+# ~/.hermes/profiles/eai-phase-agent/.env:
+#   EAI_LLM_BASE_URL=<OpenAI-совместимый эндпоинт>  EAI_LLM_API_KEY=<ключ>  EAI_OTLP_ENDPOINT=<OTLP-эндпоинт>
+cd <репозиторий проекта> && hermes -p eai-phase-agent chat
+```
+
+`gate_plugin` ставится в то же Python-окружение, что и Hermes (`uv pip install ./backend/gate_plugin`):
+дистрибуция профиля Python-пакеты не устанавливает, она закрепляет версию плагина и включает его в
+`plugins.enabled`.
+
+## Проверка работоспособности
+
+```bash
+make lint            # ruff + mypy --strict
+make unit            # unit и контрактные тесты (без LLM)
+make test            # + интеграционные: реальный Hermes AIAgent со скриптованной LLM
+make evals           # Eval Harness (инварианты ADR-004)
+.venv/bin/python tools/check_distribution.py   # профиль ставится, 14 фаз, плагин загружен, shared metrics выключены
+```

@@ -1,0 +1,44 @@
+name: eai-phase-agent
+version: 0.1.0
+description: "Agent that leads an engineer through a 14-phase protocol with blocking quality gates, guardrails and telemetry"
+hermes_requires: ">=1.0.7"
+author: "Edge AI team"
+license: "Proprietary"
+
+env_requires:
+  - name: EAI_LLM_BASE_URL
+    description: "OpenAI-compatible endpoint of the self-hosted LLM (alias eai-agent), e.g. http://localhost:8000/v1"
+    required: true
+  - name: EAI_LLM_API_KEY
+    description: "Personal LLM key (issued via IdP; any non-empty string on the demo stand)"
+    required: true
+  - name: EAI_LLM_FALLBACK_BASE_URL
+    description: "Reserve LLM instance for fallback_providers"
+    required: false
+    default: "http://localhost:8001/v1"
+  - name: EAI_SANDBOX_IMAGE
+    description: "Docker image for the terminal sandbox (needs git, python, uv)"
+    required: false
+    default: "nousresearch/hermes-sandbox:desktop"
+  - name: EAI_OTLP_ENDPOINT
+    description: "OTLP/HTTP collector for traces (empty = traces off)"
+    required: false
+    default: "http://localhost:4318"
+  - name: EAI_TEAM
+    description: "Team label for metrics (low-cardinality)"
+    required: false
+    default: "unknown"
+
+# Distribution-owned paths; everything else (memories/, sessions/, auth.json, .env, logs/) stays user-owned
+# and is never shipped (ADR-002/003 invariant, also enforced by the Hermes installer).
+distribution_owned:
+  - SOUL.md
+  - config.yaml
+  - skills
+  - distribution.yaml
+
+# Pinned versions of what the profile runs with (checked in CI, informational for `hermes profile info`).
+x-eai:
+  hermes: "v2026.9.24 (a0e9591e6389a553c9f9d8c483babbefe271c882), package 1.0.7"
+  gate_plugin: "eai-gate-plugin==0.1.0"
+  excluded: [memories/, sessions/, auth.json, .env]

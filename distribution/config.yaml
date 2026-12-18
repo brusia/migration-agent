@@ -1,0 +1,102 @@
+# Profile config for eai-phase-agent (Hermes v2026.9.24 / 1.0.7).
+# Secrets are not stored here: the personal LLM key is EAI_LLM_API_KEY in the profile .env (ADR-005).
+_config_version: 59
+
+model:
+  provider: custom                 # OpenAI-compatible endpoint (vLLM), ADR-007
+  base_url: "${EAI_LLM_BASE_URL}"  # e.g. http://localhost:8000/v1 on the demo stand
+  default: eai-agent               # alias; the real version comes back in the response `model` field
+  api_key: "${EAI_LLM_API_KEY}"
+  context_length: 65536
+  # vLLM + qwen3 tool parser can leak tool calls into text when streaming; turn off if you see it (#72901).
+  streaming: true
+
+fallback_providers:
+  - provider: custom
+    model: eai-agent
+    base_url: "${EAI_LLM_FALLBACK_BASE_URL}"   # reserve instance (ADR-007)
+    key_env: EAI_LLM_API_KEY
+
+agent:
+  max_turns: 150                   # iteration cap per turn; Token Budget adds a token cap
+  max_verify_nudges: 3             # pre_verify retries (API Check)
+
+delegation:
+  max_iterations: 50               # comparison subagent
+
+# Terminal runs in Docker with only the model repository mounted (ADR-004).
+terminal:
+  backend: docker
+  cwd: /workspace
+  docker_image: "${EAI_SANDBOX_IMAGE}"
+  docker_mount_cwd_to_workspace: true   # launch hermes from the model repository root
+  docker_run_as_host_user: true
+  # Code runners (python, uv, pytest, ...) run unasked only in an isolated sandbox: no network, or the
+  # egress-filtered network named in gate_plugin sandbox.docker_network (docker_extra_args: [--network, <name>]).
+  docker_network: false
+  docker_volumes: []
+  docker_forward_env: []
+
+approvals:
+  mode: manual                     # never let an LLM guardian answer for the engineer
+  cron_mode: deny
+  single_query_mode: deny
+  unattended_mode: deny
+
+security:
+  redact_secrets: true
+
+# Data never leaves the perimeter: NeMo Relay shared metrics off (check with `hermes doctor`).
+telemetry:
+  shared_metrics:
+    enabled: false
+    send: false
+
+memory:
+  nudge_interval: 0
+skills:
+  creation_nudge_interval: 0       # skills come from the distribution (ADR-002/003), not ad-hoc creation
+
+plugins:
+  enabled: [gate_plugin]
+  hook_callback_timeout: 10        # a pre_tool_call that does not answer in time blocks the call
+  entries:
+    gate_plugin:
+      settings:
+        # repo_root: defaults to the session cwd (the model repository).
+        terminal_root: /workspace
+        commands:
+          forbid_command_substitution: true
+          # code_runners: [...]    # default: gate_plugin/settings.py DEFAULT_CODE_RUNNERS
+        sandbox:
+          backends: [docker]
+          # docker_network: eai-egress   # operator network that only reaches network.allowed_hosts
+          # allow: [...]           # default allowlist: gate_plugin/settings.py DEFAULT_ALLOWED_COMMANDS
+        network:
+          allowed_hosts:
+            - localhost
+            - 127.0.0.1
+            # - pypi-local.example.internal   # Artifactory indexes from phase-01-env
+            # - gitlab.example.internal
+        context_guard:
+          internal_host_suffixes: [".internal", ".corp"]
+          # secret_patterns: {name: regex}    # added on top of the defaults
+        tolerances:
+          reference-candidate: 1.0e-4
+          candidate-target: 1.0e-2
+          reference-target: 1.0e-2
+        budget:
+          session_tokens: 4000000
+          phase_tokens: 1500000
+        cost:                       # internal units per 1k tokens: GPU-hour cost / measured throughput
+          price_in_per_1k: 0.02
+          price_out_per_1k: 0.08
+        api_check:
+          max_attempts: 3
+          # contracts_file: /path/to/library_contracts.json   # default: stub `corelib` shipped with the plugin
+        telemetry:
+          metrics_port: 9464
+          metrics_host: 0.0.0.0
+          otlp_endpoint: "${EAI_OTLP_ENDPOINT}"   # http://localhost:4318 on the demo stand
+          role: ds-engineer
+          team: "${EAI_TEAM}"

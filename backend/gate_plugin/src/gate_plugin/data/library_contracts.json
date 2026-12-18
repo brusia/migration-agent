@@ -1,0 +1,23 @@
+{
+  "package": "corelib",
+  "version": "stub",
+  "modules": {
+    "corelib": [],
+    "corelib.io": [
+      "read_table",
+      "write_table"
+    ],
+    "corelib.pipeline": [
+      "Pipeline",
+      "Step"
+    ],
+    "corelib.checks": [
+      "validate",
+      "Report"
+    ],
+    "corelib.metrics": [
+      "compare",
+      "Metric"
+    ]
+  }
+}
