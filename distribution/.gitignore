@@ -1,0 +1,17 @@
+# Never shipped with the distribution (ADR-002/003); the Hermes installer strips them too.
+auth.json
+.env
+.env.EXAMPLE
+memories/
+sessions/
+logs/
+state.db*
+plans/
+workspace/
+home/
+local/
+cache/
+*_cache/
+checkpoints/
+backups/
+skills/.*
