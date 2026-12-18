@@ -1,12 +1,13 @@
 PY ?= .venv/bin/python
 PROFILE := eai-phase-agent
 
-.PHONY: help venv distribution distribution-check profile lint unit test
+.PHONY: help venv distribution distribution-check profile lint unit test evals
 
 help:
 	@echo "profile              install the Hermes profile from ./distribution"
 	@echo "distribution         regenerate the phase skills and SOUL.md"
 	@echo "lint unit test       ruff+mypy, unit tests, all tests"
+	@echo "evals                eval harness report"
 
 venv:
 	uv venv --python 3.14 .venv
@@ -23,7 +24,7 @@ profile:
 	@echo "Fill ~/.hermes/profiles/$(PROFILE)/.env (see .env.EXAMPLE), then: hermes -p $(PROFILE) chat"
 
 lint:
-	$(PY) -m ruff check backend tools
+	$(PY) -m ruff check backend tools evals
 	$(PY) -m mypy backend/gate_plugin/src tools
 
 unit:
@@ -31,3 +32,6 @@ unit:
 
 test:
 	cd backend/gate_plugin && ../../$(PY) -m pytest -q
+
+evals:
+	$(PY) -m evals.run --report evals/REPORT.md
