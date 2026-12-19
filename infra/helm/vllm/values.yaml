@@ -1,0 +1,38 @@
+# Single stable deployment. stable/canary with weights per key needs an L7 router (ADR-007) — to-be,
+# a plain Service cannot do it.
+image:
+  repository: vllm/vllm-openai
+  tag: v0.11.0
+  pullPolicy: IfNotPresent
+
+model:
+  path: Qwen/Qwen3.8-27B-FP8      # or a LakeFS-synced path on the weights volume
+  version: eai-agent-qwen3.8-27b-fp8   # returned in the response `model` field
+  alias: eai-agent
+  maxModelLen: 65536
+  gpuMemoryUtilization: 0.92
+  toolCallParser: hermes
+
+replicas: 1
+apiKeySecret: {name: eai-vllm-api-key, key: api-key}   # from Vault via the platform's secret operator
+
+resources:
+  limits: {nvidia.com/gpu: 1, memory: 96Gi, cpu: "12"}
+  requests: {nvidia.com/gpu: 1, memory: 64Gi, cpu: "8"}
+
+# GPU pool from ai-architecture/infra/mk8s.tf
+nodeSelector:
+  eai.internal/pool: gpu
+tolerations:
+  - {key: eai.internal/workload, operator: Equal, value: llm-inference, effect: NoSchedule}
+
+weights:
+  pvcName: ""          # empty = emptyDir + download on start
+  hfCacheSize: 80Gi
+
+service:
+  port: 8000
+
+serviceMonitor:
+  enabled: true
+  interval: 15s
