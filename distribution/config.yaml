@@ -8,8 +8,8 @@ model:
   default: eai-agent               # alias; the real version comes back in the response `model` field
   api_key: "${EAI_LLM_API_KEY}"
   context_length: 65536
-  # vLLM + qwen3 tool parser can leak tool calls into text when streaming; turn off if you see it (#72901).
-  streaming: true
+  # vLLM + qwen3 tool parser leaks XML tool calls into text when streaming (#72901); keep it off.
+  streaming: false
 
 fallback_providers:
   - provider: custom
@@ -27,7 +27,7 @@ delegation:
 # Terminal runs in Docker with only the model repository mounted (ADR-004).
 terminal:
   backend: docker
-  cwd: /workspace
+  cwd: .
   docker_image: "${EAI_SANDBOX_IMAGE}"
   docker_mount_cwd_to_workspace: true   # launch hermes from the model repository root
   docker_run_as_host_user: true
@@ -100,3 +100,8 @@ plugins:
           otlp_endpoint: "${EAI_OTLP_ENDPOINT}"   # http://localhost:4318 on the demo stand
           role: ds-engineer
           team: "${EAI_TEAM}"
+
+tools:
+  tool_search:
+    # Only one plugin tool (phase_gate); expose it eagerly so phase skills can call it directly.
+    enabled: "off"
