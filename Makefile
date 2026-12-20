@@ -48,7 +48,9 @@ lint:
 	$(PY) -m mypy backend/gate_plugin/src tools
 
 unit:
-	cd backend/gate_plugin && ../../$(PY) -m pytest -q -m "not hermes"
+	# -m "not hermes" filters after import: pytest.importorskip("run_agent") still imports Hermes,
+	# whose self-managed bootstrap would otherwise re-exec pytest into its own venv (no pytest there).
+	cd backend/gate_plugin && HERMES_DISABLE_LAZY_INSTALLS=1 ../../$(PY) -m pytest -q -m "not hermes"
 
 test:
 	cd backend/gate_plugin && ../../$(PY) -m pytest -q
