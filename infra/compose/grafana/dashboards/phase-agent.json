@@ -441,7 +441,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (phase, decision) (increase(copilot_gate_decisions_total[$__range]))",
+          "expr": "sum by (phase, decision) (max_over_time(copilot_gate_decisions_total[$__range]))",
           "legendFormat": "{{phase}} {{decision}}",
           "datasource": {
             "type": "prometheus",
@@ -474,7 +474,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (pair, verdict) (increase(copilot_tolerance_verdicts_total[$__range]))",
+          "expr": "sum by (pair, verdict) (max_over_time(copilot_tolerance_verdicts_total[$__range]))",
           "legendFormat": "{{pair}} {{verdict}}",
           "datasource": {
             "type": "prometheus",
@@ -512,7 +512,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(increase(copilot_gate_decisions_total{decision!=\"confirmed\"}[1d])) / sum(increase(copilot_gate_decisions_total[1d]))",
+          "expr": "sum(max_over_time(copilot_gate_decisions_total{decision!=\"confirmed\"}[1d])) / sum(max_over_time(copilot_gate_decisions_total[1d]))",
           "legendFormat": "rejected",
           "datasource": {
             "type": "prometheus",
@@ -558,7 +558,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (component, type, action) (increase(copilot_guard_events_total[$__range]))",
+          "expr": "sum by (component, type, action) (max_over_time(copilot_guard_events_total[$__range]))",
           "legendFormat": "{{component}} {{type}} {{action}}",
           "datasource": {
             "type": "prometheus",
@@ -596,7 +596,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (tool) (increase(copilot_tool_calls_total{status=\"blocked\"}[5m]))",
+          "expr": "sum by (tool) (max_over_time(copilot_tool_calls_total{status=\"blocked\"}[5m]))",
           "legendFormat": "{{tool}}",
           "datasource": {
             "type": "prometheus",
@@ -629,7 +629,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(increase(copilot_guard_events_total{component=\"budget\"}[$__range]))",
+          "expr": "sum(max_over_time(copilot_guard_events_total{component=\"budget\"}[$__range]))",
           "legendFormat": "budget",
           "datasource": {
             "type": "prometheus",
@@ -638,7 +638,7 @@
         },
         {
           "refId": "B",
-          "expr": "sum(increase(copilot_guard_events_total{component=\"gate\"}[$__range]))",
+          "expr": "sum(max_over_time(copilot_guard_events_total{component=\"gate\"}[$__range]))",
           "legendFormat": "gate bypass blocked",
           "datasource": {
             "type": "prometheus",

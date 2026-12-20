@@ -16,7 +16,11 @@ services:
       - --gpu-memory-utilization=${LLM_GPU_MEM_UTIL:-0.92}
       - ${VLLM_PREFIX_CACHING_FLAG:---enable-prefix-caching}   # loadtest sets --no-enable-prefix-caching
       - --enable-auto-tool-choice
-      - --tool-call-parser=${LLM_TOOL_PARSER:-hermes}
+      # Qwen3.8 emits XML tool calls (<function=...><parameter=...>) and <think> reasoning:
+      # qwen3_xml parses the calls, qwen3 moves thinking into reasoning_content (hermes JSON parser
+      # cannot parse this model's format and crashes with JSONDecodeError).
+      - --tool-call-parser=${LLM_TOOL_PARSER:-qwen3_xml}
+      - --reasoning-parser=${LLM_REASONING_PARSER:-qwen3}
       - --api-key=${VLLM_API_KEY:-demo-key}
       - --port=8000
     ports: ["8000:8000"]
@@ -28,7 +32,9 @@ services:
     deploy:
       resources:
         reservations:
-          devices: [{driver: nvidia, count: 1, capabilities: [gpu]}]
+          # GPU index is configurable: on a shared multi-GPU machine pin vLLM to a free card
+          # via GPU_DEVICE_ID in .env (default 0 = the stand's single A100).
+          devices: [{driver: nvidia, device_ids: ["${GPU_DEVICE_ID:-0}"], capabilities: [gpu]}]
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:8000/health"]
       interval: 30s
@@ -39,12 +45,18 @@ services:
 
   dcgm-exporter:
     image: nvcr.io/nvidia/k8s/dcgm-exporter:${DCGM_IMAGE_TAG:-4.2.3-4.1.3-ubuntu22.04}
+    # Default counters minus DCGM_FI_PROF_*: on shared hosts another DCGM instance already owns the
+    # profiling module, and watching PROF_* fields makes the whole GPU collector fail (empty /metrics).
+    command: ["--collectors", "/etc/dcgm-exporter/dcgm-counters.csv"]
+    volumes:
+      - ./dcgm-counters.csv:/etc/dcgm-exporter/dcgm-counters.csv:ro
     ports: ["9400:9400"]
     cap_add: [SYS_ADMIN]
     deploy:
       resources:
         reservations:
-          devices: [{driver: nvidia, count: all, capabilities: [gpu]}]
+          # Same GPU as vLLM, so avg(DCGM_FI_DEV_GPU_UTIL) tracks the served model, not the whole host.
+          devices: [{driver: nvidia, device_ids: ["${GPU_DEVICE_ID:-0}"], capabilities: [gpu]}]
     profiles: [gpu]
 
   otel-collector:
