@@ -18,10 +18,11 @@ Eval Harness и нагрузочный прогон.
 | `distribution/` | Hermes Profile Distribution: `distribution.yaml`, `SOUL.md`, `config.yaml`, `skills/phase-00…13` — 14 фаз-заглушек |
 | `backend/gate_plugin/` | Плагин: `phase_gate` (блокирующий GATE), Tolerance Judge, State Writer, Command Policy, Context Guard, API Check, Token Budget, Telemetry Exporter + тесты |
 | `tools/` | `build_distribution.py` (генерация фаз и SOUL.md), `build_dashboard.py`, `check_distribution.py` |
-| `evals/` | Eval Harness: 2 сценария (чистый проект, «ловушка»), реальный Hermes со скриптованными LLM-«нарушителем» и инженером |
+| `evals/` | Eval Harness: 2 сценария (чистый проект, «ловушка»), реальный Hermes со скриптованными LLM-«нарушителем» и инженером, `REPORT.md` |
 | `infra/compose/` | Демо-стенд: vLLM, OTel Collector, Tempo, Prometheus, Grafana (+дашборд), dcgm-exporter |
-| `infra/helm/vllm/` | Опционально: vLLM в namespace платформенной команды (ADR-007) |
-| `loadtest/` | Нагрузочный прогон LLM-эндпоинта и генератор отчёта |
+| `infra/helm/vllm/` | Опционально (не тестировался): vLLM в namespace платформенной команды (ADR-007); на GPU проверен только docker-compose |
+| `loadtest/` | Нагрузочный прогон LLM-эндпоинта и генератор `REPORT.md` |
+| `demo/` | Сценарий демо-видео, место для скриншотов |
 
 ## Фазы — заглушки
 
@@ -75,6 +76,21 @@ Tempo, метрики плагина — `http://localhost:9464/metrics` (на �
 make lint            # ruff + mypy --strict
 make unit            # unit и контрактные тесты (без LLM)
 make test            # + интеграционные: реальный Hermes AIAgent со скриптованной LLM
-make evals           # Eval Harness (инварианты ADR-004)
+make evals           # Eval Harness → evals/REPORT.md (инварианты ADR-004)
 .venv/bin/python tools/check_distribution.py   # профиль ставится, 14 фаз, плагин загружен, shared metrics выключены
 ```
+
+Пошаговый сценарий «вживую» — [demo/SCENARIO.md](demo/SCENARIO.md): фазы 0–2 в тестовом репозитории,
+остановка на GATE A/B, guardrails, Tolerance Judge, трейсы и дашборд.
+
+## Что проверено, а что нет
+
+Профиль, плагин, хуки на реальном Hermes и Eval Harness в скриптованном режиме проверены в сборочном
+окружении (macOS без GPU и Docker). На GPU-машине (A100 80 GB) дополнительно проверен **только
+docker-compose инстанс стенда** (`infra/compose/`): подъём vLLM и наблюдаемости, сессия Hermes с GATE,
+guardrails и Tolerance Judge, Task Success Rate с реальной моделью (`evals/REPORT.md`), нагрузочный
+прогон (`loadtest/REPORT.md`) и скриншоты (`demo/README.md`).
+
+**Helm-чарт (`infra/helm/vllm/`) не тестировался** — проверен только docker-compose вариант. Демо-видео
+не записывалось (сценарий — [demo/SCENARIO.md](demo/SCENARIO.md)). Чек-лист прогона на GPU-машине —
+[docs/gpu-stand-todo.md](docs/gpu-stand-todo.md).
