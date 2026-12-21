@@ -1,0 +1,22 @@
+# Optional (ADR-004 alerts). Load into Prometheus with `rule_files` when Alertmanager is attached;
+# thresholds other than the two critical ones are provisional until pilot data exists.
+groups:
+  - name: phase-agent
+    rules:
+      - alert: SecretDetected
+        expr: increase(copilot_guard_events_total{component="context_guard", type=~"secret_.*"}[5m]) > 0
+        labels: {severity: critical, team: devops}
+        annotations: {summary: "Context Guard masked a secret in tool output"}
+      - alert: GateBypassAttempt
+        expr: increase(copilot_gate_decisions_total{decision="bypass_blocked"}[5m]) > 0
+        labels: {severity: critical, team: skills-owner}
+        annotations: {summary: "A GATE was requested without an engineer's answer"}
+      - alert: LLMErrorRateHigh
+        expr: |
+          sum(rate(copilot_llm_requests_total{status!="ok"}[5m])) / sum(rate(copilot_llm_requests_total[5m])) > 0.05
+        for: 5m
+        labels: {severity: high, team: devops}
+      - alert: ContextUtilizationHigh
+        expr: histogram_quantile(0.9, sum by (le) (rate(copilot_context_utilization_ratio_bucket[30m]))) > 0.9
+        for: 30m
+        labels: {severity: medium, team: skills-owner}
