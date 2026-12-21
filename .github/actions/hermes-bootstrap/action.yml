@@ -1,0 +1,27 @@
+# Shared bootstrap: clone the pinned hermes-agent sibling, build the venv, install
+# the plugin and tooling. Mirrors the before_script of the former .gitlab-ci.yml.
+name: Hermes bootstrap
+runs:
+  using: composite
+  steps:
+    - uses: astral-sh/setup-uv@v5
+      with:
+        python-version: "3.14"
+        enable-cache: true
+
+    - name: Clone pinned hermes-agent
+      shell: bash
+      run: |
+        git clone -q --depth 1 --branch "$HERMES_REF" https://github.com/NousResearch/hermes-agent ../hermes-agent
+        test "$(git -C ../hermes-agent rev-parse HEAD)" = "$HERMES_SHA"
+
+    - name: Install dependencies
+      shell: bash
+      run: |
+        uv venv --python 3.14 .venv
+        # Hermes' own lock, minus the browser extra whose pins conflict; then Hermes itself without deps.
+        (cd ../hermes-agent && uv export --frozen --no-dev --no-hashes --no-emit-project -o /tmp/req.txt)
+        grep -v '^browser-harness' /tmp/req.txt > /tmp/req-core.txt
+        uv pip install --python "$PY" -r /tmp/req-core.txt
+        uv pip install --python "$PY" --no-deps -e ../hermes-agent
+        uv pip install --python "$PY" -e 'backend/gate_plugin[test]' ruff mypy
