@@ -19,7 +19,23 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: ./.github/actions/hermes-bootstrap
+      - name: Setup uv
+        uses: astral-sh/setup-uv@v10
+        with:
+          python-version: "3.14"
+          enable-cache: true
+      - name: Clone pinned hermes-agent
+        run: |
+          git clone -q --depth 1 --branch "$HERMES_REF" https://github.com/NousResearch/hermes-agent ../hermes-agent
+          test "$(git -C ../hermes-agent rev-parse HEAD)" = "$HERMES_SHA"
+      - name: Install dependencies
+        run: |
+          uv venv --python 3.14 .venv
+          (cd ../hermes-agent && uv export --frozen --no-dev --no-hashes --no-emit-project -o /tmp/req.txt)
+          grep -v '^browser-harness' /tmp/req.txt > /tmp/req-core.txt
+          uv pip install --python "$PY" -r /tmp/req-core.txt
+          uv pip install --python "$PY" --no-deps -e ../hermes-agent
+          uv pip install --python "$PY" -e 'backend/gate_plugin[test]' ruff mypy
       - name: Run lint and distribution checks
         run: |
           make lint
