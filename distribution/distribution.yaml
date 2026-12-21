@@ -1,7 +1,7 @@
 name: eai-phase-agent
 version: 0.1.0
 description: "Agent that leads an engineer through a 14-phase protocol with blocking quality gates, guardrails and telemetry"
-hermes_requires: ">=1.0.7"
+hermes_requires: ">=0.21.5"
 author: "Edge AI team"
 license: "Proprietary"
 
@@ -39,6 +39,6 @@ distribution_owned:
 
 # Pinned versions of what the profile runs with (checked in CI, informational for `hermes profile info`).
 x-eai:
-  hermes: "v2026.9.24 (a0e9591e6389a553c9f9d8c483babbefe271c882), package 1.0.7"
+  hermes: "v2026.9.24 (f97608f178d1ffeca59860195ab7da295f7c8e5f), package 0.21.5"
   gate_plugin: "eai-gate-plugin==0.1.0"
   excluded: [memories/, sessions/, auth.json, .env]
