@@ -1,0 +1,70 @@
+# Lint, unit and build run in parallel; evals-smoke runs after all three pass.
+# Gateway, canary and skills double-approve are Hometask 7 (not here).
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+env:
+  HERMES_REF: v2026.9.24
+  HERMES_SHA: f97608f178d1ffeca59860195ab7da295f7c8e5f
+  UV_CACHE_DIR: .uv-cache
+  PY: .venv/bin/python
+
+jobs:
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/hermes-bootstrap
+      - name: Run lint and distribution checks
+        run: |
+          make lint
+          $PY tools/build_dashboard.py --check
+          $PY tools/build_distribution.py --check
+
+  unit:
+    name: Unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/hermes-bootstrap
+      - name: Run unit tests
+        run: make unit
+
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/hermes-bootstrap
+      - name: Build wheel
+        run: uv build backend/gate_plugin --out-dir dist
+      - name: Check distribution
+        run: $PY tools/check_distribution.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+          retention-days: 7
+
+  evals-smoke:
+    name: Evals smoke
+    needs: [lint, unit, build]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/hermes-bootstrap
+      - name: Run hermes integration tests
+        run: cd backend/gate_plugin && ../../$PY -m pytest -q -m hermes
+      - name: Run eval harness
+        run: $PY -m evals.run --report evals/REPORT.md
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: eval-report
+          path: evals/REPORT.md
+          retention-days: 14

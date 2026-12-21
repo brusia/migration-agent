@@ -14,6 +14,9 @@ from typing import Any
 OUT = Path(__file__).resolve().parent.parent / "infra/compose/grafana/dashboards/phase-agent.json"
 PROM = {"type": "prometheus", "uid": "prometheus"}
 
+# Hermes CLI sessions expose a fresh in-process registry: a one-off event creates its counter at 1 and
+# the process often exits before any second increment, so increase() over that series is 0. Summing each
+# series' max over the window counts the first increment too and still adds up across process restarts.
 ROWS: list[tuple[str, list[dict[str, Any]]]] = [
     ("Golden signals", [
         {"title": "LLM latency p50/p95", "unit": "s", "targets": [
@@ -51,25 +54,25 @@ ROWS: list[tuple[str, list[dict[str, Any]]]] = [
     ]),
     ("Agent quality (online)", [
         {"title": "GATE decisions by phase", "unit": "short", "kind": "barchart", "targets": [
-            ("{{phase}} {{decision}}", "sum by (phase, decision) (increase(copilot_gate_decisions_total[$__range]))"),
+            ("{{phase}} {{decision}}", "sum by (phase, decision) (max_over_time(copilot_gate_decisions_total[$__range]))"),
         ]},
         {"title": "Tolerance verdicts by pair", "unit": "short", "kind": "barchart", "targets": [
-            ("{{pair}} {{verdict}}", "sum by (pair, verdict) (increase(copilot_tolerance_verdicts_total[$__range]))"),
+            ("{{pair}} {{verdict}}", "sum by (pair, verdict) (max_over_time(copilot_tolerance_verdicts_total[$__range]))"),
         ]},
         {"title": "GATE rejection ratio", "unit": "percentunit", "targets": [
-            ("rejected", 'sum(increase(copilot_gate_decisions_total{decision!="confirmed"}[1d])) / sum(increase(copilot_gate_decisions_total[1d]))'),
+            ("rejected", 'sum(max_over_time(copilot_gate_decisions_total{decision!="confirmed"}[1d])) / sum(max_over_time(copilot_gate_decisions_total[1d]))'),
         ]},
     ]),
     ("Security", [
         {"title": "Guard events by component/type/action", "unit": "short", "kind": "barchart", "targets": [
-            ("{{component}} {{type}} {{action}}", "sum by (component, type, action) (increase(copilot_guard_events_total[$__range]))"),
+            ("{{component}} {{type}} {{action}}", "sum by (component, type, action) (max_over_time(copilot_guard_events_total[$__range]))"),
         ]},
         {"title": "Blocked tool calls by tool", "unit": "short", "targets": [
-            ("{{tool}}", 'sum by (tool) (increase(copilot_tool_calls_total{status="blocked"}[5m]))'),
+            ("{{tool}}", 'sum by (tool) (max_over_time(copilot_tool_calls_total{status="blocked"}[5m]))'),
         ]},
         {"title": "Token Budget hits / GATE bypass attempts", "unit": "short", "kind": "stat", "targets": [
-            ("budget", 'sum(increase(copilot_guard_events_total{component="budget"}[$__range]))'),
-            ("gate bypass blocked", 'sum(increase(copilot_guard_events_total{component="gate"}[$__range]))'),
+            ("budget", 'sum(max_over_time(copilot_guard_events_total{component="budget"}[$__range]))'),
+            ("gate bypass blocked", 'sum(max_over_time(copilot_guard_events_total{component="gate"}[$__range]))'),
         ]},
     ]),
 ]

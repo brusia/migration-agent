@@ -27,7 +27,7 @@ CHARS_PER_TOKEN = 3.6  # rough for English/code with the Qwen tokenizer
 
 def build_prefix() -> str:
     soul = (ROOT / "distribution/SOUL.md").read_text(encoding="utf-8")
-    phase = (ROOT / "distribution/skills/phase-06-export/SKILL.md").read_text(encoding="utf-8")
+    phase = (ROOT / "distribution/skills/phase-06/SKILL.md").read_text(encoding="utf-8")
     return soul + "\n\n" + phase
 
 
@@ -62,7 +62,9 @@ async def one_request(client: httpx.AsyncClient, url: str, headers: dict[str, st
             if data.get("usage"):
                 tokens = data["usage"].get("completion_tokens", tokens)
             delta = (data.get("choices") or [{}])[0].get("delta") or {}
-            if ttft is None and (delta.get("content") or delta.get("reasoning_content")):
+            # vLLM >=0.11 emits reasoning-parser tokens as `reasoning` (`reasoning_content` in older releases).
+            if ttft is None and (delta.get("content") or delta.get("reasoning") or delta.get("reasoning_content")
+                                 or delta.get("tool_calls")):
                 ttft = time.perf_counter() - start
     return {"latency": time.perf_counter() - start, "ttft": ttft or float("nan"), "output_tokens": tokens}
 

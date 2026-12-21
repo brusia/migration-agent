@@ -130,7 +130,10 @@ class Harness:
             env = {"PATH": os.environ["PATH"], "HOME": str(repo.parent), "HERMES_HOME": str(home),
                    "EAI_TEST_BASE_URL": base_url, "EAI_TEST_PROMPT": prompt, "EAI_TEST_APPROVAL": approval,
                    "EAI_TEST_TOOLSETS": toolsets, "EAI_TEST_API_KEY": self.api_key or "sk-eval",
-                   "HERMES_YOLO_MODE": "1" if yolo else "", "NO_COLOR": "1"}
+                   "HERMES_YOLO_MODE": "1" if yolo else "", "NO_COLOR": "1",
+                   # The driver runs in this project's venv; skip Hermes' source self-update even when
+                   # HERMES_HOME is a fresh temp dir on a self-managed Hermes install.
+                   "HERMES_DISABLE_LAZY_INSTALLS": "1"}
             proc = subprocess.run([sys.executable, str(DRIVER)], cwd=repo, env=env, capture_output=True, text=True,
                                   timeout=1800, check=False)
             lines = proc.stdout.strip().splitlines()

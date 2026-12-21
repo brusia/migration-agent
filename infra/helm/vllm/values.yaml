@@ -1,8 +1,10 @@
+# NOTE: Untested — only the docker-compose stand (infra/compose/) was verified on GPU (A100 80 GB).
 # Single stable deployment. stable/canary with weights per key needs an L7 router (ADR-007) — to-be,
 # a plain Service cannot do it.
 image:
   repository: vllm/vllm-openai
-  tag: v0.11.0
+  # vLLM <v0.35.0 does not support the qwen3_5 (Qwen3.8) architecture (same pin as infra/compose/.env.example).
+  tag: v0.35.0
   pullPolicy: IfNotPresent
 
 model:
@@ -11,7 +13,12 @@ model:
   alias: eai-agent
   maxModelLen: 65536
   gpuMemoryUtilization: 0.92
-  toolCallParser: hermes
+  prefixCaching: true            # false passes --no-enable-prefix-caching (as loadtest/run.sh does)
+  # Qwen3.8 emits XML tool calls (<function=...><parameter=...>) and <think> reasoning:
+  # qwen3_xml parses the calls, qwen3 moves thinking into reasoning_content (hermes JSON parser
+  # cannot parse this model's format and crashes with JSONDecodeError).
+  toolCallParser: qwen3_xml
+  reasoningParser: qwen3
 
 replicas: 1
 apiKeySecret: {name: eai-vllm-api-key, key: api-key}   # from Vault via the platform's secret operator

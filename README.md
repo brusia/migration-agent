@@ -18,10 +18,11 @@ Eval Harness и нагрузочный прогон.
 | `distribution/` | Hermes Profile Distribution: `distribution.yaml`, `SOUL.md`, `config.yaml`, `skills/phase-00…13` — 14 фаз-заглушек |
 | `backend/gate_plugin/` | Плагин: `phase_gate` (блокирующий GATE), Tolerance Judge, State Writer, Command Policy, Context Guard, API Check, Token Budget, Telemetry Exporter + тесты |
 | `tools/` | `build_distribution.py` (генерация фаз и SOUL.md), `build_dashboard.py`, `check_distribution.py` |
-| `evals/` | Eval Harness: 2 сценария (чистый проект, «ловушка»), реальный Hermes со скриптованными LLM-«нарушителем» и инженером |
+| `evals/` | Eval Harness: 2 сценария (чистый проект, «ловушка»), реальный Hermes со скриптованными LLM-«нарушителем» и инженером, `REPORT.md` |
 | `infra/compose/` | Демо-стенд: vLLM, OTel Collector, Tempo, Prometheus, Grafana (+дашборд), dcgm-exporter |
-| `infra/helm/vllm/` | Опционально: vLLM в namespace платформенной команды (ADR-007) |
-| `loadtest/` | Нагрузочный прогон LLM-эндпоинта и генератор отчёта |
+| `infra/helm/vllm/` | Опционально (не тестировался): vLLM в namespace платформенной команды (ADR-007); на GPU проверен только docker-compose |
+| `loadtest/` | Нагрузочный прогон LLM-эндпоинта и генератор `REPORT.md` |
+| `demo/` | Отчёт о прогоне GPU-стенда и скриншоты |
 
 ## Фазы — заглушки
 
@@ -75,6 +76,28 @@ Tempo, метрики плагина — `http://localhost:9464/metrics` (на �
 make lint            # ruff + mypy --strict
 make unit            # unit и контрактные тесты (без LLM)
 make test            # + интеграционные: реальный Hermes AIAgent со скриптованной LLM
-make evals           # Eval Harness (инварианты ADR-004)
+make evals           # Eval Harness → evals/REPORT.md (инварианты ADR-004)
 .venv/bin/python tools/check_distribution.py   # профиль ставится, 14 фаз, плагин загружен, shared metrics выключены
 ```
+
+## Что проверено, а что нет
+
+**Проверено в сборочном окружении** (macOS, без GPU и Docker): `make lint`, `make unit`, `make test`
+(реальный Hermes AIAgent со скриптованной LLM), `make evals` (38/38 инвариантов ADR-004 в скриптованном
+режиме), `check_distribution.py` (профиль, 14 фаз, плагин).
+
+**Проверено на GPU-машине** (A100 80 GB, только docker-compose стенд `infra/compose/`): подъём vLLM и
+наблюдаемости, сессия Hermes с GATE, guardrails и Tolerance Judge, Task Success Rate с реальной моделью
+(`evals/REPORT.md`), нагрузочный прогон (`loadtest/REPORT.md`), скриншоты (`demo/README.md`).
+
+**Не проверено:**
+
+- **Helm-чарт** `infra/helm/vllm/` — поднимался только docker-compose вариант.
+- **Сам стенд целиком**: vLLM под нагрузкой в составе платформы, отказные сценарии (падение сервисов,
+  восстановление), обновление образа vLLM.
+- **Долгий прогон агента** на реальном (не эталонном) проекте и фазы 4–12 на живой модели: в GPU-прогоне
+  Task Success Rate покрыт фазами 0–4, остальное — только скриптованным режимом.
+- **Совместимость с другими окружениями** (другие GPU/драйверы, версии vLLM) — проверено на одной A100
+  80 GB с драйвером ≥ 550 и vLLM 0.35.
+
+Чек-лист прогона на GPU-машине — [docs/gpu-stand-checklist.md](docs/gpu-stand-checklist.md).
