@@ -1,6 +1,6 @@
 # Отчёт о прогоне GPU-стенда
 
-Прогон выполнен по чек-листу [docs/gpu-stand-todo.md](../docs/gpu-stand-todo.md) на общей машине
+Прогон выполнен по чек-листу [docs/gpu-stand-checklist.md](../docs/gpu-stand-checklist.md) на общей машине
 8×A100 80 GB (использовалась только свободная **GPU 2**). Стенд оставлен поднятым: vLLM healthy,
 Grafana, Prometheus, Tempo, OTel Collector и dcgm-exporter работают.
 
@@ -59,5 +59,3 @@ make loadtest  # ~45 мин; в конце сам возвращает vLLM с -
 | [dashboard.png](screenshots/dashboard.png) | Grafana: Golden signals + Agent quality (GATE 01/02/04 confirmed, Tolerance `within` и `out_of_tolerance`) | Живые метрики vLLM/GPU и события качества агента после сессии |
 | [dashboard-security.png](screenshots/dashboard-security.png) | Grafana: строка Security (Guard events, Blocked tool calls) | Срабатывания Command Policy и State Guard на попытки обхода |
 | [trace.png](screenshots/trace.png) | Tempo (Explore): `agent.turn → llm.request → tool.call → guard.policy` + атрибуты спана | Сквозная трассировка хода агента; в атрибутах видно `guard.type=gate_status`, `guard.action=block` |
-
-Пошаговый сценарий для записи демо-видео на этом же стенде — [SCENARIO.md](SCENARIO.md).

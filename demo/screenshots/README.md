@@ -1,8 +1,7 @@
 # Скриншоты
 
-Снимаются на GPU-стенде по [SCENARIO.md](../SCENARIO.md); пошаговые инструкции, когда и что снимать,
-порядок относительно сессии агента — в [docs/gpu-stand-todo.md](../../docs/gpu-stand-todo.md)
-(этап 4). Два снимка делаются **во время** сессии агента: `gate-prompt.png` и
+Снимаются на GPU-стенде; пошаговые инструкции, когда и что снимать, порядок относительно сессии агента
+— в [docs/gpu-stand-checklist.md](../../docs/gpu-stand-checklist.md) (этап 4). Два снимка делаются **во время** сессии агента: `gate-prompt.png` и
 `prometheus-targets.png` (target `gate_plugin` живёт, пока запущен Hermes).
 
 | Сервис | Файл | Что видно |

@@ -22,7 +22,7 @@ Eval Harness и нагрузочный прогон.
 | `infra/compose/` | Демо-стенд: vLLM, OTel Collector, Tempo, Prometheus, Grafana (+дашборд), dcgm-exporter |
 | `infra/helm/vllm/` | Опционально (не тестировался): vLLM в namespace платформенной команды (ADR-007); на GPU проверен только docker-compose |
 | `loadtest/` | Нагрузочный прогон LLM-эндпоинта и генератор `REPORT.md` |
-| `demo/` | Сценарий демо-видео, место для скриншотов |
+| `demo/` | Отчёт о прогоне GPU-стенда и скриншоты |
 
 ## Фазы — заглушки
 
@@ -80,17 +80,24 @@ make evals           # Eval Harness → evals/REPORT.md (инварианты AD
 .venv/bin/python tools/check_distribution.py   # профиль ставится, 14 фаз, плагин загружен, shared metrics выключены
 ```
 
-Пошаговый сценарий «вживую» — [demo/SCENARIO.md](demo/SCENARIO.md): фазы 0–2 в тестовом репозитории,
-остановка на GATE A/B, guardrails, Tolerance Judge, трейсы и дашборд.
-
 ## Что проверено, а что нет
 
-Профиль, плагин, хуки на реальном Hermes и Eval Harness в скриптованном режиме проверены в сборочном
-окружении (macOS без GPU и Docker). На GPU-машине (A100 80 GB) дополнительно проверен **только
-docker-compose инстанс стенда** (`infra/compose/`): подъём vLLM и наблюдаемости, сессия Hermes с GATE,
-guardrails и Tolerance Judge, Task Success Rate с реальной моделью (`evals/REPORT.md`), нагрузочный
-прогон (`loadtest/REPORT.md`) и скриншоты (`demo/README.md`).
+**Проверено в сборочном окружении** (macOS, без GPU и Docker): `make lint`, `make unit`, `make test`
+(реальный Hermes AIAgent со скриптованной LLM), `make evals` (38/38 инвариантов ADR-004 в скриптованном
+режиме), `check_distribution.py` (профиль, 14 фаз, плагин).
 
-**Helm-чарт (`infra/helm/vllm/`) не тестировался** — проверен только docker-compose вариант. Демо-видео
-не записывалось (сценарий — [demo/SCENARIO.md](demo/SCENARIO.md)). Чек-лист прогона на GPU-машине —
-[docs/gpu-stand-todo.md](docs/gpu-stand-todo.md).
+**Проверено на GPU-машине** (A100 80 GB, только docker-compose стенд `infra/compose/`): подъём vLLM и
+наблюдаемости, сессия Hermes с GATE, guardrails и Tolerance Judge, Task Success Rate с реальной моделью
+(`evals/REPORT.md`), нагрузочный прогон (`loadtest/REPORT.md`), скриншоты (`demo/README.md`).
+
+**Не проверено:**
+
+- **Helm-чарт** `infra/helm/vllm/` — поднимался только docker-compose вариант.
+- **Сам стенд целиком**: vLLM под нагрузкой в составе платформы, отказные сценарии (падение сервисов,
+  восстановление), обновление образа vLLM.
+- **Долгий прогон агента** на реальном (не эталонном) проекте и фазы 4–12 на живой модели: в GPU-прогоне
+  Task Success Rate покрыт фазами 0–4, остальное — только скриптованным режимом.
+- **Совместимость с другими окружениями** (другие GPU/драйверы, версии vLLM) — проверено на одной A100
+  80 GB с драйвером ≥ 550 и vLLM 0.35.
+
+Чек-лист прогона на GPU-машине — [docs/gpu-stand-checklist.md](docs/gpu-stand-checklist.md).

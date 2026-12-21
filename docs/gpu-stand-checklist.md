@@ -1,4 +1,4 @@
-# TODO: прогон на GPU-машине
+# Чек-лист прогона на GPU-машине
 
 Цель: отладить стенд (vLLM и все сервисы), пройти README целиком и **остановиться в состоянии «всё
 поднято и работает»** — чтобы спокойно зайти в Grafana и снять скриншоты.
@@ -23,7 +23,7 @@ NVIDIA Container Toolkit, Python 3.14, `uv`.
 - [ ] «Проверка работоспособности» из README (GPU не нужен). Ориентиры:
       `make lint` — без ошибок; `make unit` — 206 passed; `make test` — 217 passed;
       `make evals` — 38/38; `.venv/bin/python tools/check_distribution.py` — 14 фаз, плагин загружен
-- [ ] Тест-репозиторий (как в [demo/SCENARIO.md](../demo/SCENARIO.md)):
+- [ ] Тест-репозиторий:
       `cp -r evals/scenarios/clean_project/repo /tmp/tiny && cd /tmp/tiny && git init -q && git add . && git commit -qm init`
 
 ## Этап 1 — стенд (с этого момента карта занята)
@@ -66,7 +66,7 @@ NVIDIA Container Toolkit, Python 3.14, `uv`.
 - [ ] `make loadtest` — два прогона (prefix caching on/off), каждый с перезагрузкой весов,
       ~30–40 мин суммарно; заполняет `loadtest/REPORT.md` числами. Пропустить, если карта нужна
 
-## Этап 4 — скриншоты по сервисам (стенд остаётся поднятым, ~10 мин)
+## Этап 4 — скриншоты по сервисам
 
 | Сервис | Скриншотов | Файлы | Что и как снимать |
 |---|---|---|---|
@@ -78,22 +78,10 @@ NVIDIA Container Toolkit, Python 3.14, `uv`.
 | Tempo (через Grafana Explore) | 1 | `trace.png` | Explore → datasource **Tempo** → поиск по service `eai-phase-agent` → раскрыть трейс: `agent.turn` → `llm.request` → `tool.call` → `guard.*`, `gate.confirm` |
 | otel-collector | 0–1 | (опционально) `otel-collector.png` | `docker compose -f infra/compose/docker-compose.yml --env-file infra/compose/.env logs otel-collector \| tail` — строки экспорта в Tempo; если `trace.png` получился, отдельный скриншот не обязателен |
 
-Итого: 7 обязательных + 1 опциональный. Все кладутся в `demo/screenshots/`.
+Итого: 7 обязательных + 1 опциональный. Все снимки приведены в `demo/screenshots/`.
 
 ## Готово — стоп-точка
 
 После этапа 4 стенд остаётся поднятым: Grafana `localhost:3000`, vLLM `localhost:8000`,
-Prometheus `localhost:9090` — можно спокойно смотреть панели и переснимать скриншоты. Демо-видео
-записывается по [demo/SCENARIO.md](../demo/SCENARIO.md) на том же стенде без перезапуска.
+Prometheus `localhost:9090` — можно спокойно смотреть панели и переснимать скриншоты.
 Освободить карту: `make down` (контейнеры GPU перестают занимать VRAM).
-
-## Если что-то не работает
-
-- `vllm` не healthy: `make logs` — скачивание весов (первый запуск), свободная VRAM (`nvidia-smi`,
-  нужно ≥ 60 GB), версия драйвера
-- Панели Grafana пустые: проверить range (Last 5m/1h) и `localhost:9090/targets`
-- `gate_plugin` target DOWN: Hermes не запущен — эндпоинт `:9464` живёт внутри процесса Hermes,
-  проверять во время сессии
-- Трейсов нет в Explore: `EAI_OTLP_ENDPOINT=http://localhost:4318` в `.env` профиля;
-  `docker compose -f infra/compose/docker-compose.yml logs otel-collector`
-- 401 от vLLM: ключ `demo-key` (`VLLM_API_KEY` в `infra/compose/.env`), модель — alias `eai-agent`
